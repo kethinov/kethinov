@@ -123,12 +123,19 @@ async function main () {
   ]
 
   const fmt = n => n.toLocaleString('en-US')
+  // GitHub strips CSS from READMEs, so a table with align="right" is used to float the stats right like an image.
   const block = [
     '<!-- stats:start -->',
-    '<p>GitHub stats:</p>',
-    '<ul>',
-    ...stats.map(([label, value]) => `  <li>${label}: ${fmt(value)}</li>`),
-    '</ul>',
+    '<table align="right">',
+    '  <tr>',
+    '    <td>',
+    '      <p>GitHub stats:</p>',
+    '      <ul>',
+    ...stats.map(([label, value]) => `        <li>${label}: ${fmt(value)}</li>`),
+    '      </ul>',
+    '    </td>',
+    '  </tr>',
+    '</table>',
     '<!-- stats:end -->'
   ].join('\n')
 
