@@ -224,8 +224,8 @@ async function main () {
   const fmt = n => n.toLocaleString('en-US')
   const block = [
     '<!-- stats:start -->',
-    '<p>GitHub stats:</p>',
     '<table>',
+    '  <tr><th colspan="2">GitHub stats</th></tr>',
     ...stats.map(([label, value]) => `  <tr><td>${label}</td><td align="right">${fmt(value)}</td></tr>`),
     '</table>',
     '<!-- stats:end -->'

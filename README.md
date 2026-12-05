@@ -15,8 +15,8 @@
 </table>
 
 <!-- stats:start -->
-<p>GitHub stats:</p>
 <table>
+  <tr><th colspan="2">GitHub stats</th></tr>
   <tr><td>Repos contributed to</td><td align="right">137</td></tr>
   <tr><td>Pull requests opened</td><td align="right">1,545</td></tr>
   <tr><td>Commits merged</td><td align="right">7,868</td></tr>
