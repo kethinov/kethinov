@@ -16,11 +16,11 @@
 <!-- stats:start -->
 <p>GitHub stats:</p>
 <ul>
-  <li>Stars earned: 524</li>
-  <li>Commits in the last year: 713</li>
+  <li>Repos contributed to: 137</li>
   <li>Pull requests: 1,545</li>
+  <li>Commits: 7,868</li>
   <li>Issues: 766</li>
-  <li>Repositories contributed to in the last year: 36</li>
+  <li>Stars earned: 3,235</li>
 </ul>
 <!-- stats:end -->
 
