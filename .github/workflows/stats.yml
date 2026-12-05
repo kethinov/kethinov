@@ -26,6 +26,7 @@ jobs:
         env:
           # The STATS_TOKEN secret (a personal access token) includes private activity. Without it, only public data is counted.
           GITHUB_TOKEN: ${{ secrets.STATS_TOKEN || github.token }}
+          WORKFLOW_TOKEN: ${{ github.token }}
           STATS_USER: ${{ github.repository_owner }}
         run: node .github/scripts/update-stats.js
 
