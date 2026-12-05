@@ -60,14 +60,6 @@ const queries = {
   `
 }
 
-const orgsQuery = `
-  query ($login: String!) {
-    user(login: $login) {
-      organizations(first: 100) { nodes { login } }
-    }
-  }
-`
-
 const userStarsQuery = `
   query ($login: String!, $after: String) {
     owner: user(login: $login) {
@@ -94,18 +86,17 @@ const retryDelays = [5000, 15000, 30000]
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 // Retries on network errors and 5xx responses, which the GitHub API returns intermittently.
-async function graphql (query, variables, authToken = token) {
+async function request (url, options, authToken = token) {
   for (let attempt = 0; ; attempt++) {
     let res
     try {
-      res = await fetch('https://api.github.com/graphql', {
-        method: 'POST',
+      res = await fetch(url, {
+        ...options,
         headers: {
           Authorization: `bearer ${authToken}`,
           'Content-Type': 'application/json',
           'User-Agent': 'readme-stats-workflow'
-        },
-        body: JSON.stringify({ query, variables })
+        }
       })
     } catch (err) {
       if (attempt >= retryDelays.length) throw err
@@ -119,10 +110,14 @@ async function graphql (query, variables, authToken = token) {
       continue
     }
     if (!res.ok) throw new Error(`GitHub API returned ${res.status}: ${await res.text()}`)
-    const json = await res.json()
-    if (json.errors) throw new Error(`GitHub API errors: ${JSON.stringify(json.errors)}`)
-    return json.data
+    return res.json()
   }
+}
+
+async function graphql (query, variables, authToken = token) {
+  const json = await request('https://api.github.com/graphql', { method: 'POST', body: JSON.stringify({ query, variables }) }, authToken)
+  if (json.errors) throw new Error(`GitHub API errors: ${JSON.stringify(json.errors)}`)
+  return json.data
 }
 
 async function userStat (name, variables = {}) {
@@ -201,8 +196,9 @@ async function starsFor (query, ownerLogin) {
 async function totalStars () {
   let stars = await starsFor(userStarsQuery, login)
   console.log(`Stars on ${login}'s repos: ${stars}`)
-  const { user } = await graphql(orgsQuery, { login })
-  for (const { login: org } of user.organizations.nodes) {
+  // The REST endpoint lists public memberships without the read:org scope that GraphQL requires when the token belongs to the user.
+  const orgs = await request(`https://api.github.com/users/${login}/orgs?per_page=100`, { method: 'GET' })
+  for (const { login: org } of orgs) {
     const orgStars = await starsFor(orgStarsQuery, org)
     console.log(`Stars on ${org}'s repos: ${orgStars}`)
     stars += orgStars
@@ -226,19 +222,12 @@ async function main () {
   ]
 
   const fmt = n => n.toLocaleString('en-US')
-  // GitHub strips CSS from READMEs, so a table with align="right" is used to float the stats right like an image.
   const block = [
     '<!-- stats:start -->',
-    '<table align="right">',
-    '  <tr>',
-    '    <td>',
-    '      <p>GitHub stats:</p>',
-    '      <ul>',
-    ...stats.map(([label, value]) => `        <li>${label}: ${fmt(value)}</li>`),
-    '      </ul>',
-    '    </td>',
-    '  </tr>',
-    '</table>',
+    '<p>GitHub stats:</p>',
+    '<ul>',
+    ...stats.map(([label, value]) => `  <li>${label}: ${fmt(value)}</li>`),
+    '</ul>',
     '<!-- stats:end -->'
   ].join('\n')
 
