@@ -11,21 +11,40 @@ const token = process.env.GITHUB_TOKEN
 const login = process.env.STATS_USER
 const readmePath = process.env.README_PATH || 'README.md'
 
-const statsQuery = `
-  query ($login: String!) {
-    user(login: $login) {
-      contributionsCollection {
-        totalCommitContributions
-        restrictedContributionsCount
+// Each stat is its own small query because large combined queries can time out with a 502.
+const queries = {
+  commits: `
+    query ($login: String!) {
+      user(login: $login) {
+        contributionsCollection {
+          totalCommitContributions
+          restrictedContributionsCount
+        }
       }
-      repositoriesContributedTo(first: 1, contributionTypes: [COMMIT, ISSUE, PULL_REQUEST, REPOSITORY]) {
-        totalCount
-      }
-      pullRequests(first: 1) { totalCount }
-      issues(first: 1) { totalCount }
     }
-  }
-`
+  `,
+  contributedTo: `
+    query ($login: String!) {
+      user(login: $login) {
+        repositoriesContributedTo(first: 1, contributionTypes: [COMMIT, ISSUE, PULL_REQUEST, REPOSITORY]) { totalCount }
+      }
+    }
+  `,
+  pullRequests: `
+    query ($login: String!) {
+      user(login: $login) {
+        pullRequests(first: 1) { totalCount }
+      }
+    }
+  `,
+  issues: `
+    query ($login: String!) {
+      user(login: $login) {
+        issues(first: 1) { totalCount }
+      }
+    }
+  `
+}
 
 const starsQuery = `
   query ($login: String!, $after: String) {
@@ -38,20 +57,45 @@ const starsQuery = `
   }
 `
 
+const retryDelays = [5000, 15000, 30000]
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+// Retries on network errors and 5xx responses, which the GitHub API returns intermittently.
 async function graphql (query, variables) {
-  const res = await fetch('https://api.github.com/graphql', {
-    method: 'POST',
-    headers: {
-      Authorization: `bearer ${token}`,
-      'Content-Type': 'application/json',
-      'User-Agent': 'readme-stats-workflow'
-    },
-    body: JSON.stringify({ query, variables })
-  })
-  if (!res.ok) throw new Error(`GitHub API returned ${res.status}: ${await res.text()}`)
-  const json = await res.json()
-  if (json.errors) throw new Error(`GitHub API errors: ${JSON.stringify(json.errors)}`)
-  return json.data
+  for (let attempt = 0; ; attempt++) {
+    let res
+    try {
+      res = await fetch('https://api.github.com/graphql', {
+        method: 'POST',
+        headers: {
+          Authorization: `bearer ${token}`,
+          'Content-Type': 'application/json',
+          'User-Agent': 'readme-stats-workflow'
+        },
+        body: JSON.stringify({ query, variables })
+      })
+    } catch (err) {
+      if (attempt >= retryDelays.length) throw err
+      console.log(`Request failed (${err.message}), retrying in ${retryDelays[attempt] / 1000}s`)
+      await sleep(retryDelays[attempt])
+      continue
+    }
+    if (res.status >= 500 && attempt < retryDelays.length) {
+      console.log(`GitHub API returned ${res.status}, retrying in ${retryDelays[attempt] / 1000}s`)
+      await sleep(retryDelays[attempt])
+      continue
+    }
+    if (!res.ok) throw new Error(`GitHub API returned ${res.status}: ${await res.text()}`)
+    const json = await res.json()
+    if (json.errors) throw new Error(`GitHub API errors: ${JSON.stringify(json.errors)}`)
+    if (!json.data.user) throw new Error(`User ${login} not found`)
+    return json.data
+  }
+}
+
+async function userStat (name) {
+  const { user } = await graphql(queries[name], { login })
+  return user
 }
 
 async function totalStars () {
@@ -69,16 +113,13 @@ async function main () {
   if (!token) throw new Error('GITHUB_TOKEN is not set')
   if (!login) throw new Error('STATS_USER is not set')
 
-  const { user } = await graphql(statsQuery, { login })
-  if (!user) throw new Error(`User ${login} not found`)
-
-  const c = user.contributionsCollection
+  const { contributionsCollection: c } = await userStat('commits')
   const stats = [
     ['Stars earned', await totalStars()],
     ['Commits in the last year', c.totalCommitContributions + c.restrictedContributionsCount],
-    ['Pull requests', user.pullRequests.totalCount],
-    ['Issues', user.issues.totalCount],
-    ['Repositories contributed to in the last year', user.repositoriesContributedTo.totalCount]
+    ['Pull requests', (await userStat('pullRequests')).pullRequests.totalCount],
+    ['Issues', (await userStat('issues')).issues.totalCount],
+    ['Repositories contributed to in the last year', (await userStat('contributedTo')).repositoriesContributedTo.totalCount]
   ]
 
   const fmt = n => n.toLocaleString('en-US')
