@@ -26,7 +26,12 @@ const queries = {
   contributedTo: `
     query ($login: String!) {
       user(login: $login) {
-        repositoriesContributedTo(first: 1, contributionTypes: [COMMIT, ISSUE, PULL_REQUEST, REPOSITORY]) { totalCount }
+        contributionsCollection {
+          commitContributionsByRepository(maxRepositories: 100) { repository { nameWithOwner } }
+          issueContributionsByRepository(maxRepositories: 100) { repository { nameWithOwner } }
+          pullRequestContributionsByRepository(maxRepositories: 100) { repository { nameWithOwner } }
+          pullRequestReviewContributionsByRepository(maxRepositories: 100) { repository { nameWithOwner } }
+        }
       }
     }
   `,
@@ -88,14 +93,32 @@ async function graphql (query, variables) {
     if (!res.ok) throw new Error(`GitHub API returned ${res.status}: ${await res.text()}`)
     const json = await res.json()
     if (json.errors) throw new Error(`GitHub API errors: ${JSON.stringify(json.errors)}`)
-    if (!json.data.user) throw new Error(`User ${login} not found`)
     return json.data
   }
 }
 
 async function userStat (name) {
   const { user } = await graphql(queries[name], { login })
+  if (!user) throw new Error(`User ${login} not found`)
   return user
+}
+
+// Counts distinct repositories, including the user's own, with any commit, issue, pull request, or review in the last year.
+async function reposContributedTo () {
+  const c = (await userStat('contributedTo')).contributionsCollection
+  const repos = new Set()
+  for (const list of Object.values(c)) for (const { repository } of list) repos.add(repository.nameWithOwner)
+  return repos.size
+}
+
+// Logs which account the token belongs to so the run log shows whether the personal access token was used.
+async function logTokenOwner () {
+  try {
+    const { viewer } = await graphql('query { viewer { login } }')
+    console.log(`Authenticated as ${viewer.login}`)
+  } catch (err) {
+    console.log(`Not authenticated as a user, so private activity will not be counted (${err.message})`)
+  }
 }
 
 async function totalStars () {
@@ -112,6 +135,7 @@ async function totalStars () {
 async function main () {
   if (!token) throw new Error('GITHUB_TOKEN is not set')
   if (!login) throw new Error('STATS_USER is not set')
+  await logTokenOwner()
 
   const { contributionsCollection: c } = await userStat('commits')
   const stats = [
@@ -119,7 +143,7 @@ async function main () {
     ['Commits in the last year', c.totalCommitContributions + c.restrictedContributionsCount],
     ['Pull requests', (await userStat('pullRequests')).pullRequests.totalCount],
     ['Issues', (await userStat('issues')).issues.totalCount],
-    ['Repositories contributed to in the last year', (await userStat('contributedTo')).repositoriesContributedTo.totalCount]
+    ['Repositories contributed to in the last year', await reposContributedTo()]
   ]
 
   const fmt = n => n.toLocaleString('en-US')
