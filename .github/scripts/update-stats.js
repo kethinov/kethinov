@@ -215,9 +215,9 @@ async function main () {
   console.log(`Contribution years: ${years.join(', ')}`)
   const stats = [
     ['Repos contributed to', await reposContributedTo(years)],
-    ['Pull requests', (await userStat('pullRequests')).pullRequests.totalCount],
-    ['Commits', await totalCommits(years)],
-    ['Issues', (await userStat('issues')).issues.totalCount],
+    ['Pull requests opened', (await userStat('pullRequests')).pullRequests.totalCount],
+    ['Commits merged', await totalCommits(years)],
+    ['Issues filed', (await userStat('issues')).issues.totalCount],
     ['Stars earned', await totalStars()]
   ]
 
@@ -225,9 +225,9 @@ async function main () {
   const block = [
     '<!-- stats:start -->',
     '<p>GitHub stats:</p>',
-    '<ul>',
-    ...stats.map(([label, value]) => `  <li>${label}: ${fmt(value)}</li>`),
-    '</ul>',
+    '<table>',
+    ...stats.map(([label, value]) => `  <tr><td>${label}</td><td align="right">${fmt(value)}</td></tr>`),
+    '</table>',
     '<!-- stats:end -->'
   ].join('\n')
 
