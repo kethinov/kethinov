@@ -18,9 +18,9 @@
 <table>
   <tr><th colspan="2">GitHub stats</th></tr>
   <tr><td>Repos contributed to</td><td align="right">138</td></tr>
-  <tr><td>Pull requests opened</td><td align="right">1,565</td></tr>
-  <tr><td>Commits merged</td><td align="right">7,917</td></tr>
+  <tr><td>Pull requests opened</td><td align="right">1,571</td></tr>
+  <tr><td>Commits merged</td><td align="right">7,930</td></tr>
   <tr><td>Issues filed</td><td align="right">766</td></tr>
-  <tr><td>Stars earned</td><td align="right">3,237</td></tr>
+  <tr><td>Stars earned</td><td align="right">3,238</td></tr>
 </table>
 <!-- stats:end -->
